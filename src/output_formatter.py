@@ -75,6 +75,7 @@ def format_nap(candidate: NapCandidate, score: ConfidenceScore) -> Dict[str, Any
             'hr_min': round(candidate.hr_min, 1) if candidate.hr_min and not _isnan(candidate.hr_min) else None,
             'hr_drop_from_baseline': round(candidate.hr_drop_from_baseline, 1) if not _isnan(candidate.hr_drop_from_baseline) else None,
             'hr_drop_from_pre': round(candidate.hr_drop_from_pre, 1) if not _isnan(candidate.hr_drop_from_pre) else None,
+            'hr_recovery': round(candidate.hr_rise_to_post, 1) if not _isnan(candidate.hr_rise_to_post) else None,
             'steps_during': candidate.steps_total,
             'effort_mean': round(candidate.effort_mean, 2) if candidate.effort_mean and not _isnan(candidate.effort_mean) else None,
             'rr_mean': round(candidate.rr_mean, 1) if candidate.rr_mean and not _isnan(candidate.rr_mean) else None,
@@ -197,6 +198,60 @@ def save_results(
     """
     with open(output_path, 'w') as f:
         json.dump(results, f, indent=indent)
+
+
+def save_csv(
+    results: Dict[str, Any],
+    output_path: str
+) -> None:
+    """
+    Save results to CSV file.
+
+    Args:
+        results: Formatted results dictionary
+        output_path: Path to output CSV file
+    """
+    import csv
+
+    with open(output_path, 'w', newline='') as f:
+        writer = csv.writer(f)
+
+        # Header
+        writer.writerow([
+            'date',
+            'start_time',
+            'end_time',
+            'duration_minutes',
+            'category',
+            'confidence_score',
+            'confidence_level',
+            'hr_mean',
+            'hr_drop',
+            'hr_recovery',
+            'steps_during',
+            'nap_signature',
+            'has_activity_before',
+            'has_activity_after'
+        ])
+
+        # Data rows
+        for nap in results['naps']:
+            writer.writerow([
+                nap['date'],
+                nap['start_time'],
+                nap['end_time'],
+                nap['duration_minutes'],
+                nap['category'],
+                nap['confidence']['overall'],
+                nap['confidence']['level'],
+                nap['physiological_data']['hr_mean'],
+                nap['physiological_data']['hr_drop_from_pre'],
+                nap['physiological_data'].get('hr_recovery', ''),
+                nap['physiological_data']['steps_during'],
+                nap['context']['nap_signature'],
+                nap['context']['has_activity_before'],
+                nap['context']['has_activity_after']
+            ])
 
 
 def print_summary(results: Dict[str, Any]) -> None:

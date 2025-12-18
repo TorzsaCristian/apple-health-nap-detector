@@ -4,6 +4,7 @@ export.xml
 
 # Output files
 detected_naps.json
+detected_naps.csv
 *.json
 
 # Python virtual environment

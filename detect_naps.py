@@ -23,7 +23,7 @@ from src.data_loader import load_health_data, get_sleep_intervals
 from src.signal_processors import process_all_signals
 from src.nap_detector import detect_naps
 from src.confidence_scorer import score_naps
-from src.output_formatter import format_results, save_results, print_summary
+from src.output_formatter import format_results, save_results, save_csv, print_summary
 
 # Configure logging
 logging.basicConfig(
@@ -71,8 +71,14 @@ Examples:
     )
     parser.add_argument(
         '--output', '-o',
-        default='detected_naps.json',
-        help='Output JSON file path'
+        default='detected_naps',
+        help='Output file base name (without extension)'
+    )
+    parser.add_argument(
+        '--format',
+        choices=['json', 'csv', 'both'],
+        default='both',
+        help='Output format: json, csv, or both (default: both)'
     )
     parser.add_argument(
         '--date', '-d',
@@ -217,8 +223,17 @@ def main():
         end_date=args.end
     )
 
-    save_results(results, args.output)
-    logger.info(f"Results saved to: {args.output}")
+    # Save results based on format
+    output_base = args.output
+    if args.format in ('json', 'both'):
+        json_path = f"{output_base}.json"
+        save_results(results, json_path)
+        logger.info(f"JSON results saved to: {json_path}")
+
+    if args.format in ('csv', 'both'):
+        csv_path = f"{output_base}.csv"
+        save_csv(results, csv_path)
+        logger.info(f"CSV results saved to: {csv_path}")
 
     # Print summary
     if not args.quiet:

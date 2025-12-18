@@ -14,11 +14,13 @@ Apple Watch tracks sleep but doesn't export nap data to Apple Health. This tool 
 ## Features
 
 - **Rule-based detection**: Identifies naps based on physiological signals and activity patterns
-- **Multi-factor confidence scoring**: Assigns confidence levels to detected naps
+- **NAP vs REST categorization**: Distinguishes high-likelihood sleep (NAP) from lighter resting periods (REST)
+- **Multi-factor confidence scoring**: Assigns confidence levels (HIGH/MEDIUM/LOW) to detected periods
+- **Nap signature detection**: Identifies classic "Active → Sleep → Active" patterns
 - **Timezone-aware output**: Displays times in your local timezone (configurable)
 - **Flexible date ranges**: Analyze single days or date ranges
 - **Configurable parameters**: Adjust detection sensitivity and nap duration thresholds
-- **JSON output**: Structured data with confidence scores, HR data, and context
+- **Dual output formats**: JSON for detailed data, CSV for easy spreadsheet viewing
 
 ## Quick Start
 
@@ -86,7 +88,8 @@ python detect_naps.py --help
 | `--min-confidence` | Minimum confidence score to report (default: 50) |
 | `--daytime-start` | Start hour for daytime window (default: 10) |
 | `--daytime-end` | End hour for daytime window (default: 20) |
-| `--output`, `-o` | Output JSON file path (default: detected_naps.json) |
+| `--output`, `-o` | Output file base name without extension (default: detected_naps) |
+| `--format` | Output format: `json`, `csv`, or `both` (default: both) |
 | `--verbose`, `-v` | Enable verbose logging |
 | `--quiet`, `-q` | Suppress output except errors |
 
@@ -138,41 +141,83 @@ apple_health_nap_detection/
 
 ## Output Format
 
-Results are saved to `detected_naps.json`:
+By default, results are saved in both JSON and CSV formats.
+
+### JSON Output (`detected_naps.json`)
 
 ```json
 {
-  "detection_date": "2025-12-17T14:30:00+02:00",
-  "timezone": "Europe/Bucharest",
-  "config": { ... },
+  "detection_info": {
+    "generated_at": "2025-12-17 14:30:00",
+    "date_range": "2025-12-17",
+    "config": { ... }
+  },
+  "summary": {
+    "total_detections": 3,
+    "by_category": { "naps": 2, "rests": 1 },
+    "by_confidence": { "high": 2, "medium": 1, "low": 0 },
+    "total_nap_minutes": 78.0,
+    "total_rest_minutes": 30.0
+  },
   "naps": [
     {
       "date": "2025-12-17",
-      "start_time": "2025-12-17T14:30:00+02:00",
-      "end_time": "2025-12-17T15:15:00+02:00",
-      "duration_minutes": 45,
-      "confidence_score": 85,
-      "heart_rate_data": {
-        "baseline_hr": 72,
-        "avg_nap_hr": 58,
-        "min_hr": 54,
-        "hr_drop_percent": 19.4
+      "start_time": "18:09:00",
+      "end_time": "18:58:00",
+      "duration_minutes": 49.0,
+      "category": "NAP",
+      "confidence": {
+        "overall": 82.4,
+        "level": "HIGH",
+        "components": { ... }
+      },
+      "physiological_data": {
+        "hr_mean": 72.5,
+        "hr_drop_from_pre": 12.7,
+        "steps_during": 0
       },
       "context": {
-        "activity_before": "moderate",
-        "activity_after": "high",
-        "steps_during_nap": 0
+        "nap_signature": true,
+        "has_activity_before": false,
+        "has_activity_after": true
       }
     }
-  ],
-  "summary": {
-    "total_naps_detected": 1,
-    "total_nap_time_minutes": 45,
-    "avg_nap_duration": 45,
-    "avg_confidence_score": 85
-  }
+  ]
 }
 ```
+
+### CSV Output (`detected_naps.csv`)
+
+Easy to open in Excel or Google Sheets:
+
+```csv
+date,start_time,end_time,duration_minutes,category,confidence_score,confidence_level,hr_mean,hr_drop,steps_during,nap_signature,has_activity_before,has_activity_after
+2025-12-17,18:09:00,18:58:00,49.0,NAP,82.4,HIGH,72.5,12.7,0,True,False,True
+2025-12-17,15:00:00,15:30:00,30.0,REST,68.2,MEDIUM,75.5,7.2,32,False,False,True
+```
+
+## NAP vs REST Categories
+
+Detections are categorized as either **NAP** (high likelihood of actual sleep) or **REST** (resting period):
+
+### NAP Criteria (6 total)
+1. **Nap signature**: Activity before AND after the rest period
+2. **HR drop > 10 bpm**: Significant heart rate decrease from pre-period
+3. **HR recovery > 5 bpm**: Heart rate rises after waking up
+4. **Duration 20-90 min**: Typical nap length
+5. **Time 12:00-17:00**: Prime afternoon nap hours
+6. **Stable low HR**: Sustained low heart rate with low variance
+
+### Classification Threshold
+- **With good HR recovery** (≥5 bpm rise after): requires **≥3 criteria** → NAP
+- **Without HR recovery** (<5 bpm rise): requires **≥4 criteria** → NAP
+- Fewer criteria met → REST
+
+This dynamic threshold reduces false positives by requiring stronger evidence when the typical "waking up" signal (HR recovery) is absent.
+
+### REST
+- Meets basic detection thresholds but doesn't meet NAP criteria threshold
+- Still valuable for body battery calculations and recovery tracking
 
 ## How It Works
 

@@ -261,6 +261,7 @@ class ConfidenceScorer:
         - Duration 20-90 minutes (typical nap range)
         - Time of day 12:00-17:00 (prime nap hours)
         - Low HR variance during period (stable sleep HR)
+        - HR recovery after nap (HR rises when waking up)
 
         REST criteria:
         - Meets basic detection thresholds but doesn't qualify as NAP
@@ -296,8 +297,26 @@ class ConfidenceScorer:
             candidate.steps_total == 0):
             criteria_met += 1
 
+        # Criterion 6: HR recovery after nap (HR rises when waking up)
+        # When you wake from sleep, HR typically increases as you become alert/active
+        # A rise of 5+ bpm from nap HR to post-nap HR indicates genuine wake-up
+        if not np.isnan(candidate.hr_rise_to_post) and candidate.hr_rise_to_post > 5:
+            criteria_met += 1
+
         # Categorize based on criteria met
-        if criteria_met >= 2:
+        # Require at least 3 criteria for NAP classification
+        # BUT: If HR recovery is very low (<5 bpm), require 4+ criteria
+        # This prevents false positives where there's no clear "waking up" signal
+        hr_recovery = candidate.hr_rise_to_post if not np.isnan(candidate.hr_rise_to_post) else 0
+
+        if hr_recovery >= 5:
+            # Good HR recovery - 3 criteria is enough
+            required_criteria = 3
+        else:
+            # Low/no HR recovery - need stronger evidence
+            required_criteria = 4
+
+        if criteria_met >= required_criteria:
             return "NAP"
         else:
             return "REST"
